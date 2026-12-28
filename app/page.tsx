@@ -303,7 +303,6 @@ export default function Home() {
 
   return <main className="app-shell" style={themeStyle}>
     <header className="topbar">
-      <a className="app-brand" href="/" aria-label="Notes - início"><span className="logo-image" aria-hidden="true" /><span>Notes</span></a>
       <div className="top-actions"><span className="selected-date">{parseDate(selectedDate).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" })}</span>{databaseStatus === "error" ? <span className="database-status error" title={databaseError}>erro ao salvar</span> : null}<label className="color-control" title="Cor do aplicativo"><input type="color" value={accent} onInput={(event) => { const nextAccent = event.currentTarget.value; setAccent(nextAccent); setData((current) => ({ ...current, accent: nextAccent })); }} aria-label="Cor do aplicativo" /></label>{supabaseConfigured ? <button className="logout-button" onClick={signOut} aria-label="Sair" title="Sair"><Icon/></button> : null}</div>
     </header>
 

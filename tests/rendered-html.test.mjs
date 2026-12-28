@@ -18,8 +18,8 @@ test("keeps the Notes shell, installable assets, and database sync connected", a
   const manifest = JSON.parse(manifestText);
   assert.equal(manifest.name, "Notes");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.icons[0].src, "/notes-icon.png");
-  assert.equal(manifest.icons[1].src, "/notes-android-maskable.png");
+  assert.equal(manifest.icons[0].src, "/notes-icon-v2.png");
+  assert.equal(manifest.icons[1].src, "/notes-android-maskable-v2.png");
   assert.equal(logo.subarray(1, 4).toString("ascii"), "PNG");
 
   assert.match(page, /localStorage\.getItem\("notes-v2"\)/);
@@ -33,7 +33,7 @@ test("keeps the Notes shell, installable assets, and database sync connected", a
   assert.match(layout, /title: "Notes"/);
   assert.match(css, /@media\(max-width:480px\)/);
   assert.match(css, /\.checked \.check\{/);
-  assert.match(serviceWorker, /notes-android-maskable\.png/);
+  assert.match(serviceWorker, /notes-android-maskable-v2\.png/);
   assert.match(serviceWorker, /caches\.delete/);
   assert.match(supabase, /NEXT_PUBLIC_SUPABASE_URL/);
   assert.match(schema, /enable row level security/);
