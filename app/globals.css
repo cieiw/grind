@@ -18,3 +18,5 @@
 @media(max-width:760px){.topbar{height:57px;min-height:57px;padding-block:0}.top-actions{grid-column:auto}}
 
 .topbar{grid-template-columns:1fr}.top-actions{grid-column:1;justify-self:end}
+
+.add-icon{display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--accent);font-size:22px;line-height:1}.add-icon:hover{background:var(--panel-3);border-color:var(--accent)}.add-task{margin:8px 0 0 auto}.add-group{align-self:start;justify-self:start}

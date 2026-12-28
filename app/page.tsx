@@ -6,6 +6,7 @@ import { DndContext, DragEndEvent, KeyboardSensor, PointerSensor, useSensor, use
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { queryStateTable } from "@/lib/state-storage";
 
 type Task = { id: string; label: string; done: boolean };
 type Group = { id: string; title: string; tasks: Task[] };
@@ -98,7 +99,7 @@ export default function Home() {
     saveTimerRef.current = window.setTimeout(() => { void (async () => {
       const supabase = getSupabaseBrowserClient();
       if (!supabase) return;
-      const result = await supabase.from("notes_states").upsert({ user_id: databaseUserId, data: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const result = await queryStateTable((table) => supabase.from(table).upsert({ user_id: databaseUserId, data: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
       if (result.error) { setDatabaseStatus("error"); setDatabaseError(result.error.message); return; }
       setDatabaseStatus("saved"); setDatabaseError("");
     })(); }, 500);
@@ -180,7 +181,7 @@ export default function Home() {
     if (!supabase) return;
     void (async () => {
       setDatabaseStatus("connecting"); setDatabaseError("");
-      const result = await supabase.from("notes_states").select("data").eq("user_id", databaseUserId).maybeSingle();
+      const result = await queryStateTable((table) => supabase.from(table).select("data").eq("user_id", databaseUserId).maybeSingle());
       if (result.error) {
         setDatabaseStatus("error"); setDatabaseError(result.error.message); return;
       }
@@ -189,7 +190,7 @@ export default function Home() {
         dataRef.current = remoteData; setDataState(remoteData);
         setAccent(remoteData.accent ?? "#c9ff70");
       } else {
-        const write = await supabase.from("notes_states").upsert({ user_id: databaseUserId, data: dataRef.current, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        const write = await queryStateTable((table) => supabase.from(table).upsert({ user_id: databaseUserId, data: dataRef.current, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
         if (write.error) {
           setDatabaseStatus("error"); setDatabaseError(write.error.message); return;
         }
@@ -309,15 +310,15 @@ export default function Home() {
     <div className="today-view">
       <div className="task-workspace">
         <section className="panel daily-summary">
-          <textarea ref={summaryRef} value={data.summaries?.[selectedDate] ?? ""} onInput={(event) => resizeSummary(event.currentTarget)} onChange={(event) => setData((current) => ({ ...current, summaries: { ...(current.summaries ?? {}), [selectedDate]: event.target.value } }))} placeholder="Escreva o que importa hoje: foco, decisões, aprendizados ou próximos passos." aria-label="Resumo do dia" />
+          <textarea ref={summaryRef} value={data.summaries?.[selectedDate] ?? ""} onInput={(event) => resizeSummary(event.currentTarget)} onChange={(event) => setData((current) => ({ ...current, summaries: { ...(current.summaries ?? {}), [selectedDate]: event.target.value } }))} placeholder="Resumo:" aria-label="Resumo do dia" />
         </section>
         <section className="tasks-section">
         <DndContext sensors={sensors} onDragEnd={reorderGroups}><SortableContext items={groups.map((group) => group.id)} strategy={rectSortingStrategy}><div className="group-grid">{groups.map((group) => <SortableItem id={group.id} key={group.id}>{groupHandle => <article className="task-group">
           <div className="group-title"><button className="drag-handle" {...groupHandle.attributes} {...groupHandle.listeners} aria-label="Arrastar grupo">⠿</button><input value={group.title} onChange={(event) => updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, title: event.target.value } : item))} aria-label="Nome do grupo"/><button onClick={() => updateGroups((current) => current.filter((item) => item.id !== group.id))} aria-label="Excluir grupo">×</button></div>
           <DndContext sensors={sensors} onDragEnd={(event) => reorderTasks(group.id, event)}><SortableContext items={group.tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}><div className="task-list">{pendingFirst(group.tasks).map((task) => <SortableItem id={task.id} className={`task-row ${task.done ? "checked" : ""}`} key={task.id}>{taskHandle => <><button className="drag-handle" {...taskHandle.attributes} {...taskHandle.listeners} aria-label="Arrastar tarefa">⠿</button><button className="check" onClick={() => updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, tasks: pendingFirst(item.tasks.map((row) => row.id === task.id ? { ...row, done: !row.done } : row)) } : item))} aria-label="Concluir tarefa">✓</button><input id={task.id} value={task.label} placeholder="Escreva uma tarefa" onChange={(event) => updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, tasks: item.tasks.map((row) => row.id === task.id ? { ...row, label: event.target.value } : row) } : item))} onKeyDown={(event) => addTaskAfter(event, group.id, task.id)}/><button className="quiet-delete" onClick={() => updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, tasks: item.tasks.filter((row) => row.id !== task.id) } : item))} aria-label="Excluir tarefa">×</button></>}</SortableItem>)}</div></SortableContext></DndContext>
-          <button className="text-button" onClick={() => { const id = uid(); updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, tasks: [...item.tasks, { id, label: "", done: false }] } : item)); requestAnimationFrame(() => document.getElementById(id)?.focus()); }}>+ tarefa</button>
-        </article>}</SortableItem>)}</div></SortableContext></DndContext>
-        <div className="section-actions task-actions"><button className="rollover-button" disabled={!pendingTaskCount} onClick={rolloverPendingTasks} title="Mover tarefas não concluídas para o dia seguinte"><span>{pendingTaskCount || ""}</span> pendentes → amanhã</button><button className="primary compact-button" onClick={() => updateGroups((current) => [...current, { id: uid(), title: "Novo grupo", tasks: [{ id: uid(), label: "", done: false }] }])}>+ grupo</button></div>
+          <button className="add-icon add-task" aria-label="Adicionar tarefa" title="Adicionar tarefa" onClick={() => { const id = uid(); updateGroups((current) => current.map((item) => item.id === group.id ? { ...item, tasks: [...item.tasks, { id, label: "", done: false }] } : item)); requestAnimationFrame(() => document.getElementById(id)?.focus()); }}>+</button>
+        </article>}</SortableItem>)}<button className="add-icon add-group" aria-label="Adicionar grupo" title="Adicionar grupo" onClick={() => updateGroups((current) => [...current, { id: uid(), title: "Novo grupo", tasks: [{ id: uid(), label: "", done: false }] }])}>+</button></div></SortableContext></DndContext>
+        <div className="section-actions task-actions"><button className="rollover-button" disabled={!pendingTaskCount} onClick={rolloverPendingTasks} title="Mover tarefas não concluídas para o dia seguinte"><span>{pendingTaskCount || ""}</span> pendentes → amanhã</button></div>
         </section>
       </div>
 
